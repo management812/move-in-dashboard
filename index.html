@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Move-In Dashboard</title>
+<style>
+  :root {
+    --bg: #f5f5f3;
+    --panel: #ffffff;
+    --ink: #1a1a1a;
+    --muted: #6b6b6b;
+    --line: #e6e6e3;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.05);
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+  }
+  header {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  header .meta {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  button, .btn {
+    background: var(--ink); color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  button.ghost {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  button.ghost:hover { background: var(--line); }
+  button:hover { opacity: 0.9; }
+  .board {
+    display: flex;
+    gap: 16px;
+    padding: 20px 28px;
+    overflow-x: auto;
+    min-height: calc(100vh - 73px);
+    align-items: flex-start;
+  }
+  .column {
+    flex: 0 0 280px;
+    background: var(--panel);
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 113px);
+  }
+  .column-header {
+    padding: 14px 14px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+  }
+  .column-title {
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    color: var(--ink);
+    outline: none;
+    flex: 1;
+  }
+  .column-count {
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-left: 8px;
+  }
+  .column-menu {
+    background: none;
+    color: var(--muted);
+    padding: 2px 6px;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .cards {
+    padding: 10px;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 80px;
+  }
+  .card {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 8px;
+    cursor: grab;
+    box-shadow: var(--shadow);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+  .card:hover {
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06), 0 8px 16px rgba(0,0,0,0.06);
+  }
+  .card.dragging {
+    opacity: 0.4;
+    cursor: grabbing;
+  }
+  .card-name {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .card-meta {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .card-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .card:hover .card-actions { opacity: 1; }
+  .card-actions button {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 3px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+  .add-card {
+    padding: 8px 12px;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 13px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    user-select: none;
+  }
+  .add-card:hover { background: var(--bg); }
+  .drop-zone-active {
+    background: #f0f4ff;
+    outline: 2px dashed #6b8afd;
+    outline-offset: -4px;
+  }
+  .add-column {
+    flex: 0 0 220px;
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--muted);
+    background: transparent;
+    align-self: stretch;
+    min-height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .add-column:hover { background: var(--panel); color: var(--ink); }
+  .modal-bg {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 100;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 400px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+  }
+  .modal h2 { margin: 0 0 16px; font-size: 16px; }
+  .modal label {
+    display: block; font-size: 12px; color: var(--muted);
+    margin-bottom: 4px; margin-top: 12px; font-weight: 600;
+  }
+  .modal input, .modal textarea {
+    width: 100%; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 6px;
+    font-size: 14px; font-family: inherit;
+  }
+  .modal textarea { resize: vertical; min-height: 60px; }
+  .modal-actions {
+    margin-top: 20px; display: flex; gap: 8px;
+    justify-content: flex-end;
+  }
+  .loading {
+    padding: 40px; text-align: center; color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Tenant Move-In Dashboard</h1>
+    <div class="meta" id="meta">Connecting…</div>
+  </div>
+  <div class="toolbar">
+    <button class="ghost" onclick="refresh()">Refresh</button>
+  </div>
+</header>
+
+<div class="board" id="board"><div class="loading">Loading…</div></div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">Add Tenant</h2>
+    <label>Name</label>
+    <input id="fName" placeholder="e.g. Marie Tremblay" />
+    <label>Unit</label>
+    <input id="fUnit" placeholder="e.g. 129 Stirling #3" />
+    <label>Move-In Date</label>
+    <input id="fDate" type="date" />
+    <label>Notes</label>
+    <textarea id="fNotes" placeholder="optional"></textarea>
+    <div class="modal-actions">
+      <button class="ghost" onclick="closeModal()">Cancel</button>
+      <button onclick="saveCard()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://wwruprgqknrypyeupodj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_gz4-e3NANJwzh1apL4ypig_QpBX-knG";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let board = { columns: [] };
+let editing = null;
+
+function uid() { return Math.random().toString(36).slice(2, 9); }
+function setMeta(t) { document.getElementById("meta").textContent = t; }
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+
+async function load() {
+  setMeta("Loading…");
+  const [colsRes, cardsRes] = await Promise.all([
+    sb.from("columns").select("*").order("position"),
+    sb.from("cards").select("*").order("position")
+  ]);
+  if (colsRes.error) { setMeta("Error: " + colsRes.error.message); return; }
+  if (cardsRes.error) { setMeta("Error: " + cardsRes.error.message); return; }
+  board.columns = colsRes.data.map(col => ({
+    id: col.id,
+    title: col.title,
+    position: col.position,
+    cards: cardsRes.data
+      .filter(c => c.column_id === col.id)
+      .map(c => ({
+        id: c.id,
+        name: c.name,
+        unit: c.unit,
+        date: c.move_date,
+        notes: c.notes,
+        position: c.position
+      }))
+  }));
+  setMeta("Synced " + new Date().toLocaleTimeString());
+  render();
+}
+
+async function refresh() { await load(); }
+window.refresh = refresh;
+
+function render() {
+  const boardEl = document.getElementById("board");
+  boardEl.innerHTML = "";
+  board.columns.forEach(col => {
+    const colEl = document.createElement("div");
+    colEl.className = "column";
+    colEl.dataset.colId = col.id;
+    colEl.innerHTML = `
+      <div class="column-header">
+        <div class="column-title" contenteditable="true" data-col-id="${col.id}">${escapeHtml(col.title)}</div>
+        <span class="column-count">${col.cards.length}</span>
+        <button class="column-menu" title="Delete column" data-action="del-col" data-col-id="${col.id}">×</button>
+      </div>
+      <div class="cards" data-col-id="${col.id}"></div>
+      <div class="add-card" data-action="add-card" data-col-id="${col.id}">+ Add tenant</div>
+    `;
+    const cardsEl = colEl.querySelector(".cards");
+    col.cards.forEach(card => cardsEl.appendChild(renderCard(card, col.id)));
+    boardEl.appendChild(colEl);
+    wireColumn(colEl);
+  });
+  const addCol = document.createElement("div");
+  addCol.className = "add-column";
+  addCol.textContent = "+ Add column";
+  addCol.onclick = addColumn;
+  boardEl.appendChild(addCol);
+
+  document.querySelectorAll(".column-title").forEach(el => {
+    el.addEventListener("blur", async () => {
+      const c = board.columns.find(c => c.id === el.dataset.colId);
+      if (!c) return;
+      const newTitle = el.textContent.trim() || "Untitled";
+      if (newTitle === c.title) return;
+      c.title = newTitle;
+      setMeta("Saving…");
+      const { error } = await sb.from("columns").update({ title: newTitle }).eq("id", c.id);
+      setMeta(error ? "Error: " + error.message : "Saved " + new Date().toLocaleTimeString());
+    });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+    });
+  });
+
+  document.querySelectorAll('[data-action="add-card"]').forEach(el =>
+    el.addEventListener("click", () => openModal(el.dataset.colId))
+  );
+  document.querySelectorAll('[data-action="del-col"]').forEach(el =>
+    el.addEventListener("click", () => deleteColumn(el.dataset.colId))
+  );
+}
+
+function renderCard(card, colId) {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.draggable = true;
+  el.dataset.cardId = card.id;
+  el.dataset.colId = colId;
+  const dateStr = card.date
+    ? new Date(card.date + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+    : "";
+  el.innerHTML = `
+    <div class="card-name">${escapeHtml(card.name || "Untitled")}</div>
+    <div class="card-meta">
+      ${card.unit ? `<div>${escapeHtml(card.unit)}</div>` : ""}
+      ${dateStr ? `<div>Move-in: ${dateStr}</div>` : ""}
+      ${card.notes ? `<div style="margin-top:4px;">${escapeHtml(card.notes)}</div>` : ""}
+    </div>
+    <div class="card-actions">
+      <button data-action="edit" data-col-id="${colId}" data-card-id="${card.id}">Edit</button>
+      <button data-action="del" data-col-id="${colId}" data-card-id="${card.id}">Delete</button>
+    </div>
+  `;
+  el.querySelector('[data-action="edit"]').addEventListener("click", e => {
+    e.stopPropagation();
+    openModal(colId, card.id);
+  });
+  el.querySelector('[data-action="del"]').addEventListener("click", e => {
+    e.stopPropagation();
+    deleteCard(colId, card.id);
+  });
+  el.addEventListener("dragstart", e => {
+    el.classList.add("dragging");
+    e.dataTransfer.setData("text/plain", JSON.stringify({ colId, cardId: card.id }));
+    e.dataTransfer.effectAllowed = "move";
+  });
+  el.addEventListener("dragend", () => el.classList.remove("dragging"));
+  return el;
+}
+
+function wireColumn(colEl) {
+  const cards = colEl.querySelector(".cards");
+  cards.addEventListener("dragover", e => {
+    e.preventDefault();
+    cards.classList.add("drop-zone-active");
+    const after = getDragAfter(cards, e.clientY);
+    const dragging = document.querySelector(".dragging");
+    if (!dragging) return;
+    if (after == null) cards.appendChild(dragging);
+    else cards.insertBefore(dragging, after);
+  });
+  cards.addEventListener("dragleave", () => cards.classList.remove("drop-zone-active"));
+  cards.addEventListener("drop", async e => {
+    e.preventDefault();
+    cards.classList.remove("drop-zone-active");
+    const data = JSON.parse(e.dataTransfer.getData("text/plain"));
+    const targetColId = cards.dataset.colId;
+    const newOrder = [...cards.children].map(c => c.dataset.cardId);
+    await moveCard(data.colId, data.cardId, targetColId, newOrder);
+  });
+}
+
+function getDragAfter(container, y) {
+  const els = [...container.querySelectorAll(".card:not(.dragging)")];
+  return els.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = y - box.top - box.height / 2;
+    if (offset < 0 && offset > closest.offset) return { offset, element: child };
+    return closest;
+  }, { offset: -Infinity }).element;
+}
+
+async function moveCard(fromColId, cardId, toColId, newOrder) {
+  setMeta("Saving…");
+  const updates = newOrder.map((id, idx) => ({
+    id,
+    column_id: toColId,
+    position: idx
+  }));
+  const { error } = await sb.from("cards").upsert(updates);
+  if (error) { setMeta("Error: " + error.message); return; }
+  await load();
+}
+
+function openModal(colId, cardId) {
+  editing = { colId, cardId };
+  document.getElementById("modalBg").classList.add("open");
+  let card = { name: "", unit: "", date: "", notes: "" };
+  if (cardId) {
+    const col = board.columns.find(c => c.id === colId);
+    card = col.cards.find(c => c.id === cardId) || card;
+    document.getElementById("modalTitle").textContent = "Edit Tenant";
+  } else {
+    document.getElementById("modalTitle").textContent = "Add Tenant";
+  }
+  document.getElementById("fName").value = card.name || "";
+  document.getElementById("fUnit").value = card.unit || "";
+  document.getElementById("fDate").value = card.date || "";
+  document.getElementById("fNotes").value = card.notes || "";
+  setTimeout(() => document.getElementById("fName").focus(), 50);
+}
+window.openModal = openModal;
+
+function closeModal() {
+  document.getElementById("modalBg").classList.remove("open");
+  editing = null;
+}
+window.closeModal = closeModal;
+
+async function saveCard() {
+  if (!editing) return;
+  const col = board.columns.find(c => c.id === editing.colId);
+  if (!col) return;
+  const data = {
+    name: document.getElementById("fName").value.trim(),
+    unit: document.getElementById("fUnit").value.trim(),
+    move_date: document.getElementById("fDate").value || null,
+    notes: document.getElementById("fNotes").value.trim()
+  };
+  setMeta("Saving…");
+  let error;
+  if (editing.cardId) {
+    ({ error } = await sb.from("cards").update(data).eq("id", editing.cardId));
+  } else {
+    const newId = uid();
+    const position = col.cards.length;
+    ({ error } = await sb.from("cards").insert({
+      id: newId, column_id: editing.colId, position, ...data
+    }));
+  }
+  closeModal();
+  if (error) { setMeta("Error: " + error.message); return; }
+  await load();
+}
+window.saveCard = saveCard;
+
+async function deleteCard(colId, cardId) {
+  if (!confirm("Delete this tenant?")) return;
+  setMeta("Deleting…");
+  const { error } = await sb.from("cards").delete().eq("id", cardId);
+  if (error) { setMeta("Error: " + error.message); return; }
+  await load();
+}
+
+async function addColumn() {
+  const title = prompt("Column name?");
+  if (!title) return;
+  const id = uid();
+  const position = board.columns.length + 1;
+  setMeta("Saving…");
+  const { error } = await sb.from("columns").insert({ id, title, position });
+  if (error) { setMeta("Error: " + error.message); return; }
+  await load();
+}
+
+async function deleteColumn(colId) {
+  const col = board.columns.find(c => c.id === colId);
+  if (!col) return;
+  const msg = col.cards.length
+    ? `"${col.title}" has ${col.cards.length} card(s). Delete column and all its cards?`
+    : `Delete "${col.title}"?`;
+  if (!confirm(msg)) return;
+  setMeta("Deleting…");
+  const { error } = await sb.from("columns").delete().eq("id", colId);
+  if (error) { setMeta("Error: " + error.message); return; }
+  await load();
+}
+
+document.getElementById("modalBg").addEventListener("click", e => {
+  if (e.target.id === "modalBg") closeModal();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModal();
+});
+window.addEventListener("focus", () => load());
+
+sb.channel("board-changes")
+  .on("postgres_changes", { event: "*", schema: "public", table: "cards" }, () => load())
+  .on("postgres_changes", { event: "*", schema: "public", table: "columns" }, () => load())
+  .subscribe();
+
+load();
+</script>
+</body>
+</html>
